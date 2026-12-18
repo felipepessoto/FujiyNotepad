@@ -77,6 +77,8 @@ namespace FujiyNotepad.Core
         /// Runs one indexing pass, appending line starts from the current frontier to the end of the source.
         /// The pass is resumable: it continues from the last known line start, so it can be cancelled and
         /// restarted (Stop/Start indexing, or a Follow Tail grow) without losing what was already indexed.
+        /// On a new index, <paramref name="onInitialLinesReady"/> runs once on the indexing thread after
+        /// <paramref name="initialLineCount"/> terminated lines, or after completion for a shorter file.
         /// </summary>
         /// <exception cref="InvalidOperationException">
         /// Another pass is already running on this indexer. The indexer is the sole writer of the index state,
@@ -86,8 +88,10 @@ namespace FujiyNotepad.Core
         /// <paramref name="cancelToken"/> was cancelled; the index keeps everything found so far and is
         /// deliberately <b>not</b> marked completed, so the pass can be resumed later.
         /// </exception>
-        public async Task StartTaskToIndexLines(CancellationToken cancelToken, IProgress<int> progress)
+        public async Task StartTaskToIndexLines(CancellationToken cancelToken, IProgress<int> progress,
+            Action? onInitialLinesReady = null, int initialLineCount = 1)
         {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(initialLineCount);
             if (Interlocked.CompareExchange(ref indexingActive, 1, 0) != 0)
             {
                 throw new InvalidOperationException(
@@ -113,6 +117,7 @@ namespace FujiyNotepad.Core
                     else
                     {
                         startOffset = lastLineStart; // resume past the last known line start
+                        onInitialLinesReady = null;
                     }
                 }
 
@@ -125,6 +130,7 @@ namespace FujiyNotepad.Core
                 {
                     cancelToken.ThrowIfCancellationRequested();
                     long lineStart = result + encoding.NewLineBytes.Length;
+                    int terminatedLines;
                     lock (indexLock)
                     {
                         // Keep only a checkpoint at every K-th line start; the rest are reconstructed on demand.
@@ -133,7 +139,14 @@ namespace FujiyNotepad.Core
                             checkpoints.Add(lineStart);
                         }
                         lineStartCount++;
+                        terminatedLines = lineStartCount - 1; // the seed at offset zero is not a newline
                         lastLineStart = lineStart;
+                    }
+
+                    if (terminatedLines == initialLineCount)
+                    {
+                        onInitialLinesReady?.Invoke();
+                        onInitialLinesReady = null;
                     }
                 }
 
@@ -155,6 +168,8 @@ namespace FujiyNotepad.Core
                 throw new InvalidOperationException("The indexing scan ended without reporting its covered byte extent.");
             }
             MarkCompleted(coveredLength);
+            // Only now can the provider expose an unterminated final line.
+            onInitialLinesReady?.Invoke();
         }
 
         private void MarkCompleted(long readEnd)

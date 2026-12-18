@@ -51,7 +51,8 @@ namespace FujiyNotepad.Core.Tests
             cts.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => indexer.StartTaskToIndexLines(cts.Token, new Progress<int>()));
+                () => indexer.StartTaskToIndexLines(cts.Token, new Progress<int>(),
+                    () => Assert.Fail("A cancelled scan must not announce a page.")));
             Assert.False(indexer.IsCompleted);
         }
 
@@ -248,15 +249,20 @@ namespace FujiyNotepad.Core.Tests
             var source = new GrowableByteSource("a\nb\n");
             var indexer = new LineIndexer(new TextSearcher(source));
 
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            int notifications = 0;
+            await indexer.StartTaskToIndexLines(TestContext.Current.CancellationToken, new Progress<int>(),
+                () => notifications++, initialLineCount: 4);
             Assert.Equal(4, indexer.GetNumberOfLinesIndexed()); // dummy + starts 0, 2, 4
+            Assert.Equal(1, notifications);
 
             source.Append("c\nd\n");
             source.RefreshLength();
             indexer.IsCompleted = false;
 
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            await indexer.StartTaskToIndexLines(TestContext.Current.CancellationToken, new Progress<int>(),
+                () => notifications++, initialLineCount: 4);
 
+            Assert.Equal(1, notifications);
             Assert.True(indexer.IsCompleted);
             Assert.Equal(6, indexer.GetNumberOfLinesIndexed()); // dummy + starts 0, 2, 4, 6, 8
         }

@@ -131,7 +131,8 @@ namespace FujiyNotepad.WinUI
 
             indexRefreshTimer = DispatcherQueue.CreateTimer();
             indexRefreshTimer.Interval = TimeSpan.FromMilliseconds(150);
-            indexRefreshTimer.Tick += IndexRefreshTimer_Tick;
+            indexRefreshTimer.Tick += (_, _) => RefreshIndex();
+            View.Loaded += (_, _) => RefreshIndex();
 
             // Incremental find: a short debounce so the live highlight/count runs after a pause in typing, not
             // on every keystroke. Single-shot, restarted on each change to the term.
@@ -150,6 +151,7 @@ namespace FujiyNotepad.WinUI
                 SaveWindowState();
                 StopWatchingFile();
                 followTailTimer.Stop();
+                indexRefreshTimer.Stop();
                 cancelIndexing?.Cancel();
                 findCts?.Cancel();
                 source?.Dispose();
@@ -544,7 +546,10 @@ namespace FujiyNotepad.WinUI
             findCoordinator.Reset();
             countCts?.Cancel();
             countedKey = null;
-            FindCount.Text = string.Empty;
+            if (FindBar.Child is not null)
+            {
+                FindCount.Text = string.Empty;
+            }
             View.SetHighlighter(null);
             matchMarks = null;
         }
@@ -817,10 +822,28 @@ namespace FujiyNotepad.WinUI
         {
             StartIndexingItem.IsEnabled = false;
             StopIndexingItem.IsEnabled = true;
-            cancelIndexing = new CancellationTokenSource();
-            CancellationToken token = cancelIndexing.Token;
+            var indexer = LineIndexer;
+            var cts = new CancellationTokenSource();
+            cancelIndexing = cts;
+            CancellationToken token = cts.Token;
+            var queue = DispatcherQueue;
+            int initialLines = View.FullyVisibleLineCount + 1;
+
+            bool IsCurrent() => !token.IsCancellationRequested && cancelIndexing == cts;
+            void FirstPageReady() => queue.TryEnqueue(() =>
+            {
+                if (IsCurrent())
+                {
+                    RefreshIndex();
+                }
+            });
+
             var progress = new Progress<int>(p =>
             {
+                if (!IsCurrent() || indexer.IsCompleted)
+                {
+                    return;
+                }
                 LblStatus.Text = StatusText.IndexProgress(p);
                 SetStatusProgress(true, p);
             });
@@ -828,7 +851,7 @@ namespace FujiyNotepad.WinUI
             {
                 try
                 {
-                    await LineIndexer.StartTaskToIndexLines(token, progress);
+                    await indexer.StartTaskToIndexLines(token, progress, FirstPageReady, initialLines);
                 }
                 catch (OperationCanceledException)
                 {
@@ -856,13 +879,23 @@ namespace FujiyNotepad.WinUI
             }
         }
 
-        private void IndexRefreshTimer_Tick(DispatcherQueueTimer sender, object args)
+        private void RefreshIndex()
         {
+            // A launch-time open can finish before layout. Loaded and the first-page callback both
+            // come here so the second one can restore scroll/caret against the real viewport.
+            if (!indexRefreshTimer.IsRunning || !View.IsLoaded)
+            {
+                return;
+            }
+
             if (provider is null)
             {
                 indexRefreshTimer.Stop();
                 return;
             }
+
+            // Sample completion first: if the scan finishes during this refresh we still need one final tick.
+            bool completed = LineIndexer.IsCompleted;
 
             // While the filter view is active the engine renders the fixed matching-line set, so don't push the
             // real provider's (growing) line count into it; just keep the timer alive until indexing finishes.
@@ -883,17 +916,17 @@ namespace FujiyNotepad.WinUI
                 {
                     View.FirstVisibleLine = pendingRestoreFirstLine;
                     View.HorizontalOffset = pendingRestoreHorizontalOffset;
-                    if (View.MaxFirstLine >= pendingRestoreFirstLine || LineIndexer.IsCompleted)
+                    if (View.MaxFirstLine >= pendingRestoreFirstLine || completed)
                     {
                         pendingRestoreFirstLine = -1;
                     }
                 }
 
-                ApplyPendingGoTo();
-                ApplyPendingSession();
+                ApplyPendingGoTo(completed);
+                ApplyPendingSession(completed);
             }
 
-            if (LineIndexer.IsCompleted)
+            if (completed)
             {
                 indexRefreshTimer.Stop();
                 StopIndexingItem.IsEnabled = false;
@@ -1078,8 +1111,7 @@ namespace FujiyNotepad.WinUI
         }
 
         // Opens a file and, when a 1-based line/column was given on the command line, jumps there once indexing
-        // reaches it. GoToLineColumn clamps to the indexed frontier, so the IndexRefreshTimer nudges toward the
-        // target as the index grows, exactly like a reloaded scroll position is restored (issue #102).
+        // reaches it. Only apply the target after RefreshIndex publishes the new line count to the view.
         private async Task OpenFileAt(string path, int? line, int? column)
         {
             await OpenFile(path);
@@ -1087,11 +1119,10 @@ namespace FujiyNotepad.WinUI
             {
                 pendingGoToLine = Math.Max(0, ln - 1);
                 pendingGoToColumn = column is { } col ? Math.Max(0, col - 1) : 0;
-                ApplyPendingGoTo();
             }
         }
 
-        private void ApplyPendingGoTo()
+        private void ApplyPendingGoTo(bool completed)
         {
             if (pendingGoToLine < 0 || provider is null || filteredSource is not null)
             {
@@ -1099,7 +1130,7 @@ namespace FujiyNotepad.WinUI
             }
 
             View.GoToLineColumn(pendingGoToLine, pendingGoToColumn);
-            if (provider.LineCount > pendingGoToLine || LineIndexer.IsCompleted)
+            if (View.TotalLines > pendingGoToLine || completed)
             {
                 pendingGoToLine = -1; // the target line is now indexed; stop nudging
             }
@@ -1115,10 +1146,9 @@ namespace FujiyNotepad.WinUI
             pendingSessionFirstLine = firstVisibleLine;
             pendingSessionCaretLine = caretLine;
             pendingSessionCaretColumn = caretColumn;
-            ApplyPendingSession();
         }
 
-        private void ApplyPendingSession()
+        private void ApplyPendingSession(bool completed)
         {
             if (pendingSessionFirstLine < 0 || provider is null || filteredSource is not null)
             {
@@ -1130,8 +1160,8 @@ namespace FujiyNotepad.WinUI
             View.GoToLineColumn(pendingSessionCaretLine, pendingSessionCaretColumn);
             View.FirstVisibleLine = pendingSessionFirstLine;
 
-            if ((provider.LineCount > pendingSessionCaretLine && View.MaxFirstLine >= pendingSessionFirstLine)
-                || LineIndexer.IsCompleted)
+            if ((View.TotalLines > pendingSessionCaretLine && View.MaxFirstLine >= pendingSessionFirstLine)
+                || completed)
             {
                 pendingSessionFirstLine = -1; // both targets are now indexed; stop nudging
             }
@@ -1401,6 +1431,30 @@ namespace FujiyNotepad.WinUI
             await dialog.ShowAsync();
         }
 
+        private static void LoadBarContent(Border bar)
+        {
+            // A Window has no FindName for x:Load. Retrieve the deferred grid once and detach it
+            // from the resource dictionary before assigning its new visual parent.
+            const string key = "BarContent";
+            var content = (Grid)bar.Resources[key];
+            bar.Resources.Remove(key);
+            bar.Child = content;
+        }
+
+        private void ShowFindBar()
+        {
+            if (FindBar.Child is null)
+            {
+                suppressFindOptionEvents = true;
+                LoadBarContent(FindBar);
+                MatchCaseToggle.IsChecked = settings.FindMatchCase;
+                WholeWordToggle.IsChecked = settings.FindWholeWord;
+                RegexToggle.IsChecked = settings.FindUseRegex;
+                suppressFindOptionEvents = false;
+            }
+            FindBar.Visibility = Visibility.Visible;
+        }
+
         private void Find_Click(object sender, RoutedEventArgs e)
         {
             if (provider is null)
@@ -1410,7 +1464,7 @@ namespace FujiyNotepad.WinUI
 
             ExitFilterToFullView();
             findNav = null;
-            FindBar.Visibility = Visibility.Visible;
+            ShowFindBar();
             FindBox.Focus(FocusState.Programmatic);
             FindBox.SelectAll();
             PreviewFind();
@@ -1543,7 +1597,19 @@ namespace FujiyNotepad.WinUI
             }
         }
 
-        private void RefreshMarkerMargin() => MarkerMargin.Invalidate();
+        private void RefreshMarkerMargin()
+        {
+            if (MarkerHost.Child is CanvasControl margin)
+            {
+                margin.Invalidate();
+            }
+            else if (View.HasBookmarks || (filteredSource is null && matchMarks is { Count: > 0 }))
+            {
+                var canvas = new CanvasControl();
+                canvas.Draw += MarkerMargin_Draw;
+                MarkerHost.Child = canvas;
+            }
+        }
 
         // Drops the find-match ticks (when the find is dismissed / its term cleared) and repaints the margin.
         private void ClearMatchMarks()
@@ -1565,6 +1631,10 @@ namespace FujiyNotepad.WinUI
             }
 
             filterNav = null;
+            if (FilterBar.Child is null)
+            {
+                LoadBarContent(FilterBar);
+            }
             FilterBar.Visibility = Visibility.Visible;
             FilterBox.Focus(FocusState.Programmatic);
             FilterBox.SelectAll();
@@ -1797,8 +1867,11 @@ namespace FujiyNotepad.WinUI
             filteredSource = null;
             CopyMatchingItem.IsEnabled = false;
             SaveMatchingItem.IsEnabled = false;
-            FilterStatus.Text = string.Empty;
-            FilterBar.Visibility = Visibility.Collapsed;
+            if (FilterBar.Child is not null)
+            {
+                FilterStatus.Text = string.Empty;
+                FilterBar.Visibility = Visibility.Collapsed;
+            }
         }
 
         // Leaves the filter view: clears the filter and restores the full file in the canvas.
@@ -1973,11 +2046,7 @@ namespace FujiyNotepad.WinUI
             }
             args.Handled = true;
 
-            if (FindBar.Visibility != Visibility.Visible)
-            {
-                FindBar.Visibility = Visibility.Visible;
-            }
-
+            ShowFindBar();
             if (string.IsNullOrEmpty(FindBox.Text))
             {
                 FindBox.Focus(FocusState.Programmatic);
@@ -1999,11 +2068,7 @@ namespace FujiyNotepad.WinUI
             }
             args.Handled = true;
 
-            if (FindBar.Visibility != Visibility.Visible)
-            {
-                FindBar.Visibility = Visibility.Visible;
-            }
-
+            ShowFindBar();
             if (string.IsNullOrEmpty(FindBox.Text))
             {
                 FindBox.Focus(FocusState.Programmatic);
@@ -2557,7 +2622,7 @@ namespace FujiyNotepad.WinUI
 
         // Persists an option change and invalidates the current find position and cached count, but does NOT
         // search or recount - that waits until the user runs Find next with the new options. Silenced while
-        // the saved options are applied at startup.
+        // the saved options are applied on first use.
         private void FindOption_Toggled(object sender, RoutedEventArgs e)
         {
             if (suppressFindOptionEvents)
@@ -3024,12 +3089,6 @@ namespace FujiyNotepad.WinUI
             ApplyThemeSetting(theme);
 
             ApplyHighlightRules();
-
-            suppressFindOptionEvents = true;
-            MatchCaseToggle.IsChecked = settings.FindMatchCase;
-            WholeWordToggle.IsChecked = settings.FindWholeWord;
-            RegexToggle.IsChecked = settings.FindUseRegex;
-            suppressFindOptionEvents = false;
 
             if (settings.WindowWidth >= 320 && settings.WindowHeight >= 240)
             {
