@@ -11,6 +11,36 @@ tag per published build. Each release also has downloadable builds and notes on 
      concurrent pull requests never touch the same file. See changelog.d/README.md, and run
      ./scripts/assemble-changelog.ps1 -Preview to see what is queued for the next release. -->
 
+## [4.17.0] - 2026-12-18
+
+### Added
+- **Exclude noisy lines from the filter view** — turn on Exclude to hide lines matching a term or regex,
+  with the same case and whole-word options. Copy Filtered Lines and Save Filtered Lines As export the
+  remaining rows; severity presets still start in inclusion mode (issue #155).
+
+### Fixed
+- **Stricter UTF-8 auto-detection** — when no byte-order mark or UTF-16 pattern identifies the encoding,
+  malformed UTF-8 now falls back to Windows-1252. Valid characters cut off by the detection sample are still
+  accepted (issue #197).
+- **Accurate character counts for large Unicode files** — UTF-8 characters and UTF-16 surrogate pairs split
+  between read chunks no longer cause over- or under-counting (issue #201).
+
+### Security
+- **Bundled .NET security fixes** — FujiyNotepad now includes the fixes from .NET 11.0.1. Update the app
+  itself to get these fixes; installing .NET separately does not update the bundled runtime (PR #218).
+
+### Internal
+- **Safer local UI tests** — the harness stops only the viewer it launched, rejects overlapping runs and
+  detected same-user viewers (including other sessions), and protects the viewer's Windows settings location
+  even when environment variables are overridden. Settings are restored only after confirming its process
+  has exited; failed restoration retains recovery files and instructions instead of silently losing settings
+  (issue #199).
+- **Safer downloadable packages** — CI and packaging now share conservative pruning, preserve required runtime
+  and localized resources, and exercise the extracted final ZIPs on x64, x86 and native ARM64, retaining package
+  diagnostics when validation fails (issue #200).
+- **Updated test framework** — the engine and presentation tests now use xUnit v3 instead of the deprecated
+  v2 package, with the same `dotnet test` commands and coverage checks (PR #218).
+
 ## [4.16.0] - 2026-11-11
 
 ### Changed
