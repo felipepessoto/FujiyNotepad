@@ -1,4 +1,5 @@
 using FujiyNotepad.Core;
+using FujiyNotepad.TestSupport;
 
 namespace FujiyNotepad.Presentation.Tests
 {
@@ -33,6 +34,34 @@ namespace FujiyNotepad.Presentation.Tests
             Assert.Equal(TextLayoutEngine.TextPadding, lines[0].TextX);
             Assert.Equal(5, lines[5].LineIndex);
             Assert.Equal(100.0, lines[5].Y);
+        }
+
+        [Theory]
+        [InlineData("one\ntwo\nthree\nfour\n", false, new[] { "one", "two", "three" })]
+        [InlineData("one\ntwo", true, new[] { "one", "two" })]
+        [InlineData("only", true, new[] { "only" })]
+        [InlineData("", true, new string[] { })]
+        public async Task InitialIndexNotification_MakesFirstPageRenderableWithoutPolling(
+            string text, bool completed, string[] expected)
+        {
+            using var source = new InMemoryByteSource(text);
+            var indexer = new LineIndexer(new TextSearcher(source));
+            var provider = new LineProvider(source, indexer);
+            var engine = new TextLayoutEngine { ViewportWidth = 100, ViewportHeight = 40 };
+            engine.SetMetrics(10, 20);
+            engine.SetProvider(provider);
+
+            int notifications = 0;
+            await indexer.StartTaskToIndexLines(TestContext.Current.CancellationToken, new Progress<int>(), () =>
+            {
+                notifications++;
+                Assert.Equal(completed, indexer.IsCompleted);
+                Assert.Equal(expected.Length, provider.LineCount);
+                engine.UpdateTotalLines(provider.LineCount);
+                Assert.Equal(expected, engine.GetVisibleLines(false, false).Select(line => line.Display));
+            }, engine.FullyVisibleLineCount + 1);
+
+            Assert.Equal(1, notifications);
         }
 
         [Fact]

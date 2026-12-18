@@ -6,7 +6,6 @@
     xmlns:local="using:FujiyNotepad.WinUI"
     xmlns:controls="using:FujiyNotepad.WinUI.Controls"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
-    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
@@ -178,121 +177,130 @@
             </MenuBarItem>
         </MenuBar>
 
-        <Grid x:Name="FindBar" Grid.Row="1" Visibility="Collapsed" Padding="8,4" ColumnSpacing="6"
-              Background="{ThemeResource LayerFillColorDefaultBrush}">
-            <!-- The search box is the only flexible (*) column; every variable-width widget to its right
-                 (status text, match count, and the search-progress area) has a fixed-width column. That
-                 keeps the * column - and therefore the option toggles and Find Next button - from shifting
-                 when those labels change between empty / "counting…" / a count / a line number. -->
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="170" />
-                <ColumnDefinition Width="130" />
-                <ColumnDefinition Width="184" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- Keyed resources defer the two control trees until their first use. -->
+        <Border x:Name="FindBar" Grid.Row="1" Visibility="Collapsed">
+            <Border.Resources>
+                <Grid x:Key="BarContent" Padding="8,4" ColumnSpacing="6"
+                      Background="{ThemeResource LayerFillColorDefaultBrush}">
+                    <!-- The search box is the only flexible (*) column; every variable-width widget to its right
+                         (status text, match count, and the search-progress area) has a fixed-width column. That
+                         keeps the * column - and therefore the option toggles and Find Next button - from shifting
+                         when those labels change between empty / "counting…" / a count / a line number. -->
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="184" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <TextBox x:Uid="FindBox" x:Name="FindBox" Grid.Column="0" PlaceholderText="Find" VerticalAlignment="Center"
-                     TextChanged="FindBox_TextChanged" KeyDown="FindBox_KeyDown" />
+                    <TextBox x:Uid="FindBox" x:Name="FindBox" Grid.Column="0" PlaceholderText="Find" VerticalAlignment="Center"
+                             TextChanged="FindBox_TextChanged" KeyDown="FindBox_KeyDown" />
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                <ToggleButton x:Uid="MatchCaseToggle" x:Name="MatchCaseToggle" Content="Aa" Style="{StaticResource OptionToggleStyle}"
-                              ToolTipService.ToolTip="Match case"
-                              AutomationProperties.Name="Match case"
-                              Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
-                <ToggleButton x:Uid="WholeWordToggle" x:Name="WholeWordToggle" Content="[ab]" Style="{StaticResource OptionToggleStyle}" MinWidth="40"
-                              ToolTipService.ToolTip="Match whole word"
-                              AutomationProperties.Name="Match whole word"
-                              Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
-                <ToggleButton x:Uid="RegexToggle" x:Name="RegexToggle" Content=".*" Style="{StaticResource OptionToggleStyle}"
-                              ToolTipService.ToolTip="Use regular expression"
-                              AutomationProperties.Name="Use regular expression"
-                              Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
-            </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <ToggleButton x:Uid="MatchCaseToggle" x:Name="MatchCaseToggle" Content="Aa" Style="{StaticResource OptionToggleStyle}"
+                                      ToolTipService.ToolTip="Match case"
+                                      AutomationProperties.Name="Match case"
+                                      Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
+                        <ToggleButton x:Uid="WholeWordToggle" x:Name="WholeWordToggle" Content="[ab]" Style="{StaticResource OptionToggleStyle}" MinWidth="40"
+                                      ToolTipService.ToolTip="Match whole word"
+                                      AutomationProperties.Name="Match whole word"
+                                      Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
+                        <ToggleButton x:Uid="RegexToggle" x:Name="RegexToggle" Content=".*" Style="{StaticResource OptionToggleStyle}"
+                                      ToolTipService.ToolTip="Use regular expression"
+                                      AutomationProperties.Name="Use regular expression"
+                                      Checked="FindOption_Toggled" Unchecked="FindOption_Toggled" />
+                    </StackPanel>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button x:Uid="FindPrevButton" x:Name="FindPrevButton" Content="Find Previous" Click="FindPrev_Click"
-                        ToolTipService.ToolTip="Find previous (Shift+F3)" />
-                <Button x:Uid="FindNextButton" x:Name="FindNextButton" Content="Find Next" Click="FindNext_Click"
-                        ToolTipService.ToolTip="Find next (F3)" />
-            </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Uid="FindPrevButton" x:Name="FindPrevButton" Content="Find Previous" Click="FindPrev_Click"
+                                ToolTipService.ToolTip="Find previous (Shift+F3)" />
+                        <Button x:Uid="FindNextButton" x:Name="FindNextButton" Content="Find Next" Click="FindNext_Click"
+                                ToolTipService.ToolTip="Find next (F3)" />
+                    </StackPanel>
 
-            <TextBlock x:Name="FindStatus" Grid.Column="3" VerticalAlignment="Center" Margin="4,0"
-                       TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="FindStatus" Grid.Column="3" VerticalAlignment="Center" Margin="4,0"
+                               TextTrimming="CharacterEllipsis" />
 
-            <TextBlock x:Name="FindCount" Grid.Column="4" VerticalAlignment="Center" Margin="4,0"
-                       TextTrimming="CharacterEllipsis"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="FindCount" Grid.Column="4" VerticalAlignment="Center" Margin="4,0"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
-            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <ProgressBar x:Name="FindProgress" Width="100" Minimum="0" Maximum="100"
-                             VerticalAlignment="Center" Visibility="Collapsed" />
-                <Button x:Uid="FindCancelButton" x:Name="FindCancelButton" Content="Cancel" VerticalAlignment="Center"
-                        Visibility="Collapsed" Click="FindCancel_Click" />
-            </StackPanel>
+                    <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ProgressBar x:Name="FindProgress" Width="100" Minimum="0" Maximum="100"
+                                     VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Button x:Uid="FindCancelButton" x:Name="FindCancelButton" Content="Cancel" VerticalAlignment="Center"
+                                Visibility="Collapsed" Click="FindCancel_Click" />
+                    </StackPanel>
 
-            <Button x:Uid="FindCloseButton" Grid.Column="6" Content="&#x2715;" VerticalAlignment="Center" Click="FindClose_Click"
-                    AutomationProperties.Name="Close find bar"
-                    ToolTipService.ToolTip="Close" />
-        </Grid>
+                    <Button x:Uid="FindCloseButton" Grid.Column="6" Content="&#x2715;" VerticalAlignment="Center" Click="FindClose_Click"
+                            AutomationProperties.Name="Close find bar"
+                            ToolTipService.ToolTip="Close" />
+                </Grid>
+            </Border.Resources>
+        </Border>
 
-        <Grid x:Name="FilterBar" Grid.Row="2" Visibility="Collapsed" Padding="8,4" ColumnSpacing="6"
-              Background="{ThemeResource LayerFillColorDefaultBrush}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Uid="FilterBox" x:Name="FilterBox" Grid.Column="0" PlaceholderText="Filter — include or exclude matching lines"
-                     VerticalAlignment="Center" KeyDown="FilterBox_KeyDown" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                <DropDownButton x:Uid="FilterSeverity" Content="Severity" Margin="0,0,4,0"
-                                AutomationProperties.AutomationId="FilterSeverity"
-                                AutomationProperties.Name="Filter by minimum severity"
-                                ToolTipService.ToolTip="Replace the filter with a severity preset and apply immediately">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem x:Uid="SeverityTrace" Text="Trace+" Tag="Trace" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityTrace" />
-                            <MenuFlyoutItem x:Uid="SeverityDebug" Text="Debug+" Tag="Debug" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityDebug" />
-                            <MenuFlyoutItem x:Uid="SeverityInfo" Text="Info+" Tag="Info" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityInfo" />
-                            <MenuFlyoutItem x:Uid="SeverityWarn" Text="Warn+" Tag="Warn" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityWarn" />
-                            <MenuFlyoutItem x:Uid="SeverityError" Text="Error+" Tag="Error" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityError" />
-                            <MenuFlyoutItem x:Uid="SeverityFatal" Text="Fatal / Critical" Tag="Fatal" Click="FilterSeverity_Click"
-                                            AutomationProperties.AutomationId="SeverityFatal" />
-                        </MenuFlyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <ToggleButton x:Uid="FilterMatchCase" x:Name="FilterMatchCase" Content="Aa" Style="{StaticResource OptionToggleStyle}"
-                              ToolTipService.ToolTip="Match case"
-                              AutomationProperties.Name="Match case" />
-                <ToggleButton x:Uid="FilterWholeWord" x:Name="FilterWholeWord" Content="[ab]" Style="{StaticResource OptionToggleStyle}" MinWidth="40"
-                              ToolTipService.ToolTip="Match whole word"
-                              AutomationProperties.Name="Match whole word" />
-                <ToggleButton x:Uid="FilterRegex" x:Name="FilterRegex" Content=".*" Style="{StaticResource OptionToggleStyle}"
-                              ToolTipService.ToolTip="Use regular expression"
-                              AutomationProperties.Name="Use regular expression" />
-                <ToggleButton x:Uid="FilterExclude" x:Name="FilterExclude" Content="Exclude" Style="{StaticResource OptionToggleStyle}"
-                              ToolTipService.ToolTip="Hide matching lines instead of keeping them"
-                              AutomationProperties.AutomationId="FilterExclude"
-                              AutomationProperties.Name="Exclude matching lines" />
-            </StackPanel>
-            <Button x:Uid="FilterApplyButton" Grid.Column="2" Content="Apply" Click="FilterApply_Click" VerticalAlignment="Center"
-                    ToolTipService.ToolTip="Apply filter (Enter)" />
-            <TextBlock x:Name="FilterStatus" Grid.Column="3" VerticalAlignment="Center" Margin="8,0"
-                       TextTrimming="CharacterEllipsis" />
-            <Button x:Uid="FilterCloseButton" Grid.Column="4" Content="&#x2715;" VerticalAlignment="Center" Click="FilterClose_Click"
-                    AutomationProperties.Name="Clear filter and close"
-                    ToolTipService.ToolTip="Clear filter and close (Esc)" />
-        </Grid>
+        <Border x:Name="FilterBar" Grid.Row="2" Visibility="Collapsed">
+            <Border.Resources>
+                <Grid x:Key="BarContent" Padding="8,4" ColumnSpacing="6"
+                      Background="{ThemeResource LayerFillColorDefaultBrush}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Uid="FilterBox" x:Name="FilterBox" Grid.Column="0" PlaceholderText="Filter — include or exclude matching lines"
+                             VerticalAlignment="Center" KeyDown="FilterBox_KeyDown" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <DropDownButton x:Uid="FilterSeverity" Content="Severity" Margin="0,0,4,0"
+                                        AutomationProperties.AutomationId="FilterSeverity"
+                                        AutomationProperties.Name="Filter by minimum severity"
+                                        ToolTipService.ToolTip="Replace the filter with a severity preset and apply immediately">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem x:Uid="SeverityTrace" Text="Trace+" Tag="Trace" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityTrace" />
+                                    <MenuFlyoutItem x:Uid="SeverityDebug" Text="Debug+" Tag="Debug" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityDebug" />
+                                    <MenuFlyoutItem x:Uid="SeverityInfo" Text="Info+" Tag="Info" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityInfo" />
+                                    <MenuFlyoutItem x:Uid="SeverityWarn" Text="Warn+" Tag="Warn" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityWarn" />
+                                    <MenuFlyoutItem x:Uid="SeverityError" Text="Error+" Tag="Error" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityError" />
+                                    <MenuFlyoutItem x:Uid="SeverityFatal" Text="Fatal / Critical" Tag="Fatal" Click="FilterSeverity_Click"
+                                                    AutomationProperties.AutomationId="SeverityFatal" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <ToggleButton x:Uid="FilterMatchCase" x:Name="FilterMatchCase" Content="Aa" Style="{StaticResource OptionToggleStyle}"
+                                      ToolTipService.ToolTip="Match case"
+                                      AutomationProperties.Name="Match case" />
+                        <ToggleButton x:Uid="FilterWholeWord" x:Name="FilterWholeWord" Content="[ab]" Style="{StaticResource OptionToggleStyle}" MinWidth="40"
+                                      ToolTipService.ToolTip="Match whole word"
+                                      AutomationProperties.Name="Match whole word" />
+                        <ToggleButton x:Uid="FilterRegex" x:Name="FilterRegex" Content=".*" Style="{StaticResource OptionToggleStyle}"
+                                      ToolTipService.ToolTip="Use regular expression"
+                                      AutomationProperties.Name="Use regular expression" />
+                        <ToggleButton x:Uid="FilterExclude" x:Name="FilterExclude" Content="Exclude" Style="{StaticResource OptionToggleStyle}"
+                                      ToolTipService.ToolTip="Hide matching lines instead of keeping them"
+                                      AutomationProperties.AutomationId="FilterExclude"
+                                      AutomationProperties.Name="Exclude matching lines" />
+                    </StackPanel>
+                    <Button x:Uid="FilterApplyButton" Grid.Column="2" Content="Apply" Click="FilterApply_Click" VerticalAlignment="Center"
+                            ToolTipService.ToolTip="Apply filter (Enter)" />
+                    <TextBlock x:Name="FilterStatus" Grid.Column="3" VerticalAlignment="Center" Margin="8,0"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Uid="FilterCloseButton" Grid.Column="4" Content="&#x2715;" VerticalAlignment="Center" Click="FilterClose_Click"
+                            AutomationProperties.Name="Clear filter and close"
+                            ToolTipService.ToolTip="Clear filter and close (Esc)" />
+                </Grid>
+            </Border.Resources>
+        </Border>
 
         <Grid Grid.Row="3">
             <Grid.ColumnDefinitions>
@@ -314,8 +322,8 @@
             <!-- Marker overview-ruler: find-match (orange) and bookmark (blue) ticks in a narrow strip pinned to
                  the LEFT edge of the scrollbar column, so they never paint over the scrollbar thumb and hide the
                  scroll position (#138). Hit-test transparent so the scrollbar underneath still gets clicks/hover. -->
-            <canvas:CanvasControl x:Name="MarkerMargin" Grid.Row="0" Grid.Column="1"
-                                  Width="6" HorizontalAlignment="Left" IsHitTestVisible="False" Draw="MarkerMargin_Draw" />
+            <Border x:Name="MarkerHost" Grid.Row="0" Grid.Column="1"
+                    Width="6" HorizontalAlignment="Left" IsHitTestVisible="False" />
 
             <primitives:ScrollBar x:Name="HScroll" Grid.Row="1" Grid.Column="0"
                                   Orientation="Horizontal" Height="16"
