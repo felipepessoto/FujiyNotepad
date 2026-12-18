@@ -72,7 +72,8 @@ namespace FujiyNotepad.Presentation.Tests
                 "2026-06-17 22:05:58,123 - app - INFO - Finished");
             Regex regex = UserRegex.Create(SeverityFilter.GetPattern(LogSeverity.Warn), RegexOptions.None);
 
-            List<int> matches = LineFilter.Match(source, line => regex.IsMatch(line), out bool capped);
+            List<int> matches = LineFilter.Match(source, line => regex.IsMatch(line), out bool capped,
+                token: TestContext.Current.CancellationToken);
             var filtered = new FilteredLineSource(source, matches);
             HighlightPreset preset = HighlightPresets.All.Single(p => p.Name == "Log levels");
             HighlightRuleSet highlights = HighlightRuleSet.Build(HighlightRuleText.Parse(preset.RulesText));
@@ -98,7 +99,8 @@ namespace FujiyNotepad.Presentation.Tests
                 new[] { LineEnding.CrLf, LineEnding.CrLf, LineEnding.CrLf, LineEnding.Lf, LineEnding.None });
             Regex regex = UserRegex.Create(SeverityFilter.GetPattern(LogSeverity.Warn), RegexOptions.None);
             var filtered = new FilteredLineSource(
-                source, LineFilter.Match(source, line => regex.IsMatch(line), out _, exclude: exclude));
+                source, LineFilter.Match(source, line => regex.IsMatch(line), out _,
+                    token: TestContext.Current.CancellationToken, exclude: exclude));
 
             var clipboard = MatchingLinesExporter.BuildClipboardText(filtered);
             using var writer = new StringWriter();

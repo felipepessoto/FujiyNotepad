@@ -94,9 +94,9 @@ are unchanged.
 
 ### UI tests
 
-The device-free engine and presentation logic are unit-tested with xUnit. The WinUI app itself can't start
-headlessly, so CI drives the **extracted final ZIP** through Windows UI Automation using the package driver
-above. For a direct published-build diagnostic run:
+The engine and presentation tests use `xunit.v3.mtp-off` to keep `dotnet test` on VSTest with the
+Coverlet collector. The WinUI app itself can't start headlessly, so CI drives the **extracted final ZIP**
+through Windows UI Automation using the package driver above. For a direct published-build diagnostic run:
 
 ```powershell
 ./scripts/ui-tests.ps1 -Exe publish/app/FujiyNotepad.WinUI.exe

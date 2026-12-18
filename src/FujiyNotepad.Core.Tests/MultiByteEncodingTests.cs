@@ -400,7 +400,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer, _) = await BuildAsync(source, encoding);
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, encoding.Encode("ERROR"), OptionsFor(encoding, wholeWord: true));
+                searcher, indexer, encoding.Encode("ERROR"), OptionsFor(encoding, wholeWord: true),
+                token: TestContext.Current.CancellationToken);
 
             Assert.Equal(new[] { 0 }, lines);
 
@@ -440,7 +441,8 @@ namespace FujiyNotepad.Core.Tests
                 var (searcher, indexer, _) = await BuildAsync(source, encoding);
 
                 var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                    searcher, indexer, encoding.Encode("ERROR"), OptionsFor(encoding, wholeWord: true));
+                    searcher, indexer, encoding.Encode("ERROR"), OptionsFor(encoding, wholeWord: true),
+                    token: TestContext.Current.CancellationToken);
 
                 bool scannerMatched = lines.Count > 0;
                 bool regexMatched = asciiRegex.IsMatch(line);

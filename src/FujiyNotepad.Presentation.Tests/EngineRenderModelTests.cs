@@ -320,7 +320,8 @@ namespace FujiyNotepad.Presentation.Tests
             // those (in order), proving the filter view reuses the normal rendering path.
             LineProvider provider = await TestData.BuildProviderAsync("apple\nBANANA\ncherry\nBANANA split\ndate");
             System.Collections.Generic.List<int> matches =
-                LineFilter.Match(provider, l => l.Contains("BANANA", System.StringComparison.Ordinal), out _);
+                LineFilter.Match(provider, l => l.Contains("BANANA", System.StringComparison.Ordinal), out _,
+                    token: TestContext.Current.CancellationToken);
             var filtered = new FilteredLineSource(provider, matches);
 
             var e = new TextLayoutEngine { ViewportWidth = 400, ViewportHeight = 200 };

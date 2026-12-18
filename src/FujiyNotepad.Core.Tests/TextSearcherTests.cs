@@ -63,7 +63,7 @@ namespace FujiyNotepad.Core.Tests
             var source = new InMemoryByteSource("abc");
             var searcher = new TextSearcher(source);
             var results = new List<long>();
-            await foreach (long offset in searcher.Search(100, new byte[] { (byte)'a' }))
+            await foreach (long offset in searcher.Search(100, Ascii("a"), token: TestContext.Current.CancellationToken))
             {
                 results.Add(offset);
             }
@@ -94,7 +94,7 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source, chunkSize: 10);
             var progress = new SyncProgress();
 
-            await foreach (long _ in searcher.Search(0, System.Text.Encoding.ASCII.GetBytes("zzz"), progress))
+            await foreach (long _ in searcher.Search(0, Ascii("zzz"), progress, TestContext.Current.CancellationToken))
             {
             }
 
@@ -321,7 +321,8 @@ namespace FujiyNotepad.Core.Tests
         {
             // 'x' at 0, 2, 5; alignment 2 rejects the odd match at 5, so the previous aligned match is 2.
             var searcher = new TextSearcher(new InMemoryByteSource("xAxAAx"));
-            Assert.Equal(2, searcher.FindLastBefore(long.MaxValue, System.Text.Encoding.ASCII.GetBytes("x"), new SearchOptions { UnitAlignment = 2 }));
+            Assert.Equal(2, searcher.FindLastBefore(long.MaxValue, Ascii("x"),
+                new SearchOptions { UnitAlignment = 2 }, TestContext.Current.CancellationToken));
         }
 
         // ----- Whole-word find in multi-byte encodings (issue #38) -----
@@ -411,7 +412,9 @@ namespace FujiyNotepad.Core.Tests
             var enc = System.Text.Encoding.BigEndianUnicode; // UTF-16 BE
             var source = new InMemoryByteSource(enc.GetBytes("cats cat"));
             var searcher = new TextSearcher(source);
-            long? hit = searcher.FindLastBefore(long.MaxValue, enc.GetBytes("cat"), new SearchOptions { WholeWord = true, UnitAlignment = 2, BigEndian = true });
+            long? hit = searcher.FindLastBefore(long.MaxValue, enc.GetBytes("cat"),
+                new SearchOptions { WholeWord = true, UnitAlignment = 2, BigEndian = true },
+                TestContext.Current.CancellationToken);
             Assert.Equal(5 * 2, hit);
         }
 
@@ -424,7 +427,7 @@ namespace FujiyNotepad.Core.Tests
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c.d.e")); // '.' at 1,3,5,7
             var results = new List<long>();
-            searcher.FindForward(0, Ascii("."), default, 3, results);
+            searcher.FindForward(0, Ascii("."), default, 3, results, TestContext.Current.CancellationToken);
             Assert.Equal(new long[] { 1, 3, 5 }, results); // bounded to maxResults, in order
         }
 
@@ -433,7 +436,7 @@ namespace FujiyNotepad.Core.Tests
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c")); // '.' at 1,3
             var results = new List<long>();
-            searcher.FindForward(2, Ascii("."), default, 10, results);
+            searcher.FindForward(2, Ascii("."), default, 10, results, TestContext.Current.CancellationToken);
             Assert.Equal(new long[] { 3 }, results); // only the '.' at/after offset 2, fewer than maxResults
         }
 
@@ -442,7 +445,7 @@ namespace FujiyNotepad.Core.Tests
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c.d.e.f"), chunkSize: 4); // '.' at 1,3,5,7,9
             var results = new List<long>();
-            searcher.FindForward(0, Ascii("."), default, 100, results);
+            searcher.FindForward(0, Ascii("."), default, 100, results, TestContext.Current.CancellationToken);
             Assert.Equal(new long[] { 1, 3, 5, 7, 9 }, results);
         }
 
@@ -452,7 +455,8 @@ namespace FujiyNotepad.Core.Tests
             // "AxAxxA": 'x' at 1, 3, 4; alignment 2 keeps only the even-offset one (4).
             var searcher = new TextSearcher(new InMemoryByteSource("AxAxxA"));
             var results = new List<long>();
-            searcher.FindForward(0, Ascii("x"), new SearchOptions { UnitAlignment = 2 }, 10, results);
+            searcher.FindForward(0, Ascii("x"), new SearchOptions { UnitAlignment = 2 }, 10, results,
+                TestContext.Current.CancellationToken);
             Assert.Equal(new long[] { 4 }, results);
         }
 
@@ -461,7 +465,7 @@ namespace FujiyNotepad.Core.Tests
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c.d.e")); // '.' at 1,3,5,7
             Span<long> dest = new long[10];
-            int n = searcher.FindForward(0, Ascii("."), default, dest);
+            int n = searcher.FindForward(0, Ascii("."), default, dest, TestContext.Current.CancellationToken);
             Assert.Equal(4, n);
             Assert.Equal(new long[] { 1, 3, 5, 7 }, dest[..n].ToArray());
         }
@@ -471,7 +475,7 @@ namespace FujiyNotepad.Core.Tests
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c.d.e")); // '.' at 1,3,5,7
             Span<long> dest = new long[2];
-            int n = searcher.FindForward(0, Ascii("."), default, dest);
+            int n = searcher.FindForward(0, Ascii("."), default, dest, TestContext.Current.CancellationToken);
             Assert.Equal(2, n); // capped at the span length
             Assert.Equal(new long[] { 1, 3 }, dest.ToArray());
         }
@@ -480,7 +484,8 @@ namespace FujiyNotepad.Core.Tests
         public void FindForward_Span_EmptyDestination_ReturnsZero()
         {
             var searcher = new TextSearcher(new InMemoryByteSource("a.b.c"));
-            Assert.Equal(0, searcher.FindForward(0, Ascii("."), default, Span<long>.Empty));
+            Assert.Equal(0, searcher.FindForward(0, Ascii("."), default, Span<long>.Empty,
+                TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -490,9 +495,10 @@ namespace FujiyNotepad.Core.Tests
             var bySpan = new TextSearcher(new InMemoryByteSource("a.b.c.d.e.f"), chunkSize: 4); // '.' at 1,3,5,7,9
             var byList = new TextSearcher(new InMemoryByteSource("a.b.c.d.e.f"), chunkSize: 4);
             Span<long> dest = new long[100];
-            int n = bySpan.FindForward(0, Ascii("."), default, dest);
+            var token = TestContext.Current.CancellationToken;
+            int n = bySpan.FindForward(0, Ascii("."), default, dest, token);
             var list = new List<long>();
-            byList.FindForward(0, Ascii("."), default, 100, list);
+            byList.FindForward(0, Ascii("."), default, 100, list, token);
             Assert.Equal(list, dest[..n].ToArray());
             Assert.Equal(new long[] { 1, 3, 5, 7, 9 }, dest[..n].ToArray());
         }
@@ -506,7 +512,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("ab"), default, null, default, endOffsetExclusive: 8))
+            await foreach (long offset in searcher.Search(
+                0, Ascii("ab"), default, token: TestContext.Current.CancellationToken, endOffsetExclusive: 8))
             {
                 hits.Add(offset);
             }
@@ -524,7 +531,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(counting, chunkSize: 64);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("needle"), default, null, default, endOffsetExclusive: 128))
+            await foreach (long offset in searcher.Search(
+                0, Ascii("needle"), default, token: TestContext.Current.CancellationToken, endOffsetExclusive: 128))
             {
                 hits.Add(offset);
             }
@@ -548,7 +556,7 @@ namespace FujiyNotepad.Core.Tests
 
             var hits = new List<long>();
             await foreach (long offset in searcher.Search(
-                0, Ascii("needle"), default, null, default, endOffsetExclusive: 8,
+                0, Ascii("needle"), default, token: TestContext.Current.CancellationToken, endOffsetExclusive: 8,
                 requireCompleteRead: requireCompleteRead, snapshotLength: useSnapshot ? source.Length : null))
             {
                 hits.Add(offset);
@@ -567,14 +575,16 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var snapshotHits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("needle"), default, snapshotLength: snapshotLength))
+            var token = TestContext.Current.CancellationToken;
+            await foreach (long offset in searcher.Search(
+                0, Ascii("needle"), default, token: token, snapshotLength: snapshotLength))
             {
                 snapshotHits.Add(offset);
             }
             Assert.Empty(snapshotHits);
 
             var liveHits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("needle"), default(SearchOptions)))
+            await foreach (long offset in searcher.Search(0, Ascii("needle"), default(SearchOptions), token: token))
             {
                 liveHits.Add(offset);
             }
@@ -589,7 +599,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("ab"), default(SearchOptions)))
+            await foreach (long offset in searcher.Search(
+                0, Ascii("ab"), default(SearchOptions), token: TestContext.Current.CancellationToken))
             {
                 hits.Add(offset);
             }
@@ -604,7 +615,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(2, Ascii("abc"), default, null, default, endOffsetExclusive: 2))
+            await foreach (long offset in searcher.Search(
+                2, Ascii("abc"), default, token: TestContext.Current.CancellationToken, endOffsetExclusive: 2))
             {
                 hits.Add(offset);
             }
@@ -626,7 +638,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("needle"), default, null, default, endOffsetExclusive: 7))
+            await foreach (long offset in searcher.Search(
+                0, Ascii("needle"), default, token: TestContext.Current.CancellationToken, endOffsetExclusive: 7))
             {
                 hits.Add(offset);
             }
@@ -645,7 +658,8 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source);
 
             var hits = new List<long>();
-            await foreach (long offset in searcher.Search(0, Ascii("needle"), default(SearchOptions)))
+            await foreach (long offset in searcher.Search(
+                0, Ascii("needle"), default(SearchOptions), token: TestContext.Current.CancellationToken))
             {
                 hits.Add(offset);
             }
@@ -674,6 +688,7 @@ namespace FujiyNotepad.Core.Tests
                 new string('.', 40) + "needle" + new string('.', 40),
             };
             string[] patterns = { "a", "aa", "abc", "needle", "x" };
+            var token = TestContext.Current.CancellationToken;
 
             foreach (string content in contents)
             {
@@ -685,7 +700,7 @@ namespace FujiyNotepad.Core.Tests
                     byte[] pat = Ascii(pattern);
 
                     var unbounded = new List<long>();
-                    await foreach (long offset in searcher.Search(0, pat, default(SearchOptions)))
+                    await foreach (long offset in searcher.Search(0, pat, default(SearchOptions), token: token))
                     {
                         unbounded.Add(offset);
                     }
@@ -693,7 +708,7 @@ namespace FujiyNotepad.Core.Tests
                     for (long bound = 0; bound <= content.Length + 2; bound++)
                     {
                         var bounded = new List<long>();
-                        await foreach (long offset in searcher.Search(0, pat, default, null, default, bound))
+                        await foreach (long offset in searcher.Search(0, pat, default, null, token, bound))
                         {
                             bounded.Add(offset);
                         }
@@ -717,9 +732,10 @@ namespace FujiyNotepad.Core.Tests
             var searcher = new TextSearcher(source, chunkSize);
             var options = new SearchOptions { IgnoreCase = true, WholeWord = true };
             byte[] pat = Ascii("error");
+            var token = TestContext.Current.CancellationToken;
 
             var unbounded = new List<long>();
-            await foreach (long offset in searcher.Search(0, pat, options))
+            await foreach (long offset in searcher.Search(0, pat, options, token: token))
             {
                 unbounded.Add(offset);
             }
@@ -728,7 +744,7 @@ namespace FujiyNotepad.Core.Tests
             for (long bound = 0; bound <= content.Length + 2; bound++)
             {
                 var bounded = new List<long>();
-                await foreach (long offset in searcher.Search(0, pat, options, null, default, bound))
+                await foreach (long offset in searcher.Search(0, pat, options, null, token, bound))
                 {
                     bounded.Add(offset);
                 }

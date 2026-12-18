@@ -64,8 +64,9 @@ namespace FujiyNotepad.Presentation.Tests
             var source = new FakeLines("cat", "DOG", "category", "dogma", "(cat)", "plain");
             Regex regex = FindRegexBuilder.Build("cat|dog", matchCase, wholeWord);
 
-            Assert.Equal(included, LineFilter.Match(source, line => regex.IsMatch(line), out _));
-            Assert.Equal(excluded, LineFilter.Match(source, line => regex.IsMatch(line), out _, exclude: true));
+            var token = TestContext.Current.CancellationToken;
+            Assert.Equal(included, LineFilter.Match(source, line => regex.IsMatch(line), out _, token: token));
+            Assert.Equal(excluded, LineFilter.Match(source, line => regex.IsMatch(line), out _, token: token, exclude: true));
         }
 
         [Fact]
@@ -75,7 +76,8 @@ namespace FujiyNotepad.Presentation.Tests
             Regex regex = FindRegexBuilder.BuildLiteralWholeWord("a.c", matchCase: false);
 
             Assert.Equal(new[] { 2, 3, 5 },
-                LineFilter.Match(source, line => regex.IsMatch(line), out _, exclude: true));
+                LineFilter.Match(source, line => regex.IsMatch(line), out _,
+                    token: TestContext.Current.CancellationToken, exclude: true));
         }
 
         [Fact]

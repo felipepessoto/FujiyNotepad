@@ -67,7 +67,8 @@ namespace FujiyNotepad.Core.Tests
                 var searcher = new TextSearcher(source);
 
                 var results = new List<long>();
-                await foreach (long offset in searcher.Search(0, new byte[] { (byte)'\n' }))
+                await foreach (long offset in searcher.Search(
+                    0, new byte[] { (byte)'\n' }, token: TestContext.Current.CancellationToken))
                 {
                     results.Add(offset);
                 }
@@ -100,7 +101,8 @@ namespace FujiyNotepad.Core.Tests
                 using var source = new FileByteSource(path);
                 var searcher = new TextSearcher(source);
                 var indexer = new LineIndexer(searcher);
-                await indexer.StartTaskToIndexLines(System.Threading.CancellationToken.None, new System.Progress<int>());
+                var token = TestContext.Current.CancellationToken;
+                await indexer.StartTaskToIndexLines(token, new System.Progress<int>());
 
                 var provider = new LineProvider(source, indexer);
 
@@ -109,8 +111,8 @@ namespace FujiyNotepad.Core.Tests
                 Assert.Equal(expected[2499], provider.GetLine(2499));
                 Assert.Equal(expected[lineCount - 1], provider.GetLine(lineCount - 1));
 
-                long midOffset = indexer.GetOffsetFromLineNumber(2500); // 1-based start of display line 2499
-                Assert.Equal(2499, indexer.GetLineNumberFromOffset(midOffset));
+                long midOffset = indexer.GetOffsetFromLineNumber(2500, token); // 1-based start of display line 2499
+                Assert.Equal(2499, indexer.GetLineNumberFromOffset(midOffset, token));
             }
             finally
             {

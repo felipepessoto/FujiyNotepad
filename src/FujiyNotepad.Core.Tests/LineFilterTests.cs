@@ -50,7 +50,7 @@ namespace FujiyNotepad.Core.Tests
                         source.Truncate(remainingBytes);
                     }
                     return regex.IsMatch(line);
-                }, out _, exclude: true));
+                }, out _, token: TestContext.Current.CancellationToken, exclude: true));
 
             Assert.Equal(cacheRows ? "ERROR" : remainingBytes == 8 ? "ERR" : string.Empty,
                 provider.GetLineUncached(1));
@@ -68,7 +68,8 @@ namespace FujiyNotepad.Core.Tests
             var regex = new Regex("ERROR", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
 
             Assert.Throws<EndOfStreamException>(() =>
-                LineFilter.Match(filtered, line => regex.IsMatch(line), out _, exclude: true));
+                LineFilter.Match(filtered, line => regex.IsMatch(line), out _,
+                    token: TestContext.Current.CancellationToken, exclude: true));
 
             Assert.Equal("fir", provider.GetLine(2));
         }
@@ -83,7 +84,8 @@ namespace FujiyNotepad.Core.Tests
             var regex = new Regex("ERROR", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
 
             Assert.Throws<EndOfStreamException>(() =>
-                LineFilter.Match(provider, line => regex.IsMatch(line), out _, maxMatches: 1, exclude: true));
+                LineFilter.Match(provider, line => regex.IsMatch(line), out _, maxMatches: 1,
+                    token: TestContext.Current.CancellationToken, exclude: true));
 
             Assert.Equal(displayed, provider.GetLine(0));
         }
@@ -102,8 +104,10 @@ namespace FujiyNotepad.Core.Tests
             RegexOptions options = RegexOptions.CultureInvariant | (matchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
             var regex = new Regex(@"\bERROR\b", options, TimeSpan.FromMilliseconds(250));
 
-            var included = LineFilter.Match(provider, line => regex.IsMatch(line), out _);
-            var excluded = LineFilter.Match(provider, line => regex.IsMatch(line), out bool capped, exclude: true);
+            var token = TestContext.Current.CancellationToken;
+            var included = LineFilter.Match(provider, line => regex.IsMatch(line), out _, token: token);
+            var excluded = LineFilter.Match(provider, line => regex.IsMatch(line), out bool capped,
+                token: token, exclude: true);
 
             Assert.Equal(matchCase ? new[] { 3 } : new[] { 2, 3 }, included);
             Assert.Equal(matchCase ? new[] { 0, 1, 2, 4, 5 } : new[] { 0, 1, 4, 5 }, excluded);
@@ -123,7 +127,7 @@ namespace FujiyNotepad.Core.Tests
             {
                 scanned.Add(line);
                 return regex.IsMatch(line);
-            }, out bool capped, exclude: true);
+            }, out bool capped, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(new[] { 0, 1 }, lines);
             Assert.False(capped);
@@ -143,7 +147,7 @@ namespace FujiyNotepad.Core.Tests
             {
                 source.Truncate(5);
                 return regex.IsMatch(line);
-            }, out bool capped, maxMatches: 1, exclude: true);
+            }, out bool capped, maxMatches: 1, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(new[] { 0 }, lines);
             Assert.True(capped);
@@ -179,7 +183,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var src = new FakeLines("INFO start", "ERROR boom", "INFO tick", "ERROR again", "done");
 
-            List<int> hits = LineFilter.Match(src, l => Contains(l, "ERROR"), out bool capped);
+            List<int> hits = LineFilter.Match(src, l => Contains(l, "ERROR"), out bool capped,
+                token: TestContext.Current.CancellationToken);
 
             Assert.Equal(new[] { 1, 3 }, hits);
             Assert.False(capped);
@@ -189,7 +194,8 @@ namespace FujiyNotepad.Core.Tests
         public void Match_NoMatches_ReturnsEmpty()
         {
             var src = new FakeLines("a", "b", "c");
-            Assert.Empty(LineFilter.Match(src, l => Contains(l, "zzz"), out _));
+            Assert.Empty(LineFilter.Match(src, l => Contains(l, "zzz"), out _,
+                token: TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -197,7 +203,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var src = new FakeLines("INFO start", "ERROR boom", "INFO tick", "ERROR again", "done");
 
-            List<int> hits = LineFilter.Match(src, l => Contains(l, "ERROR"), out bool capped, exclude: true);
+            List<int> hits = LineFilter.Match(src, l => Contains(l, "ERROR"), out bool capped,
+                token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(new[] { 0, 2, 4 }, hits);
             Assert.False(capped);
@@ -210,7 +217,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var src = new FakeLines("x", "x", "x");
 
-            List<int> hits = LineFilter.Match(src, l => Contains(l, term), out bool capped, exclude: true);
+            List<int> hits = LineFilter.Match(src, l => Contains(l, term), out bool capped,
+                token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(Enumerable.Range(0, expectedCount), hits);
             Assert.False(capped);
@@ -221,7 +229,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var src = new FakeLines("x", "x", "x", "x", "x");
 
-            List<int> hits = LineFilter.Match(src, l => Contains(l, "x"), out bool capped, maxMatches: 3);
+            List<int> hits = LineFilter.Match(src, l => Contains(l, "x"), out bool capped, maxMatches: 3,
+                token: TestContext.Current.CancellationToken);
 
             Assert.Equal(new[] { 0, 1, 2 }, hits);
             Assert.True(capped);
@@ -232,7 +241,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var src = new FakeLines("x", "x", "x", "keep", "x", "keep", "keep");
 
-            List<int> hits = LineFilter.Match(src, l => Contains(l, "x"), out bool capped, maxMatches: 2, exclude: true);
+            List<int> hits = LineFilter.Match(src, l => Contains(l, "x"), out bool capped, maxMatches: 2,
+                token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(new[] { 3, 5 }, hits);
             Assert.True(capped);

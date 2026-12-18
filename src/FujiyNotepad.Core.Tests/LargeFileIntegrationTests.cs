@@ -86,14 +86,15 @@ namespace FujiyNotepad.Core.Tests
             {
                 byte[] needle = Encoding.ASCII.GetBytes($"Line {LargeFile.Lines - 1} :");
                 long offset = -1;
-                await foreach (long o in new TextSearcher(source).Search(0, needle))
+                var token = TestContext.Current.CancellationToken;
+                await foreach (long o in new TextSearcher(source).Search(0, needle, token: token))
                 {
                     offset = o;
                     break;
                 }
 
                 Assert.True(offset > 0, "needle should be found late in the file");
-                Assert.Equal(LargeFile.Lines - 1, indexer.GetLineNumberFromOffset(offset));
+                Assert.Equal(LargeFile.Lines - 1, indexer.GetLineNumberFromOffset(offset, token));
             }
         }
 

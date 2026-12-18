@@ -72,7 +72,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("INFO start\nERROR boom\nINFO tick\nERROR again\ndone");
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 2, 4 } : new[] { 1, 3 }, lines);
             Assert.False(capped);
@@ -86,7 +86,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("a\nb\nc");
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("zzz"), default, exclude: exclude);
+                searcher, indexer, Ascii("zzz"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 1, 2 } : Array.Empty<int>(), lines);
             Assert.False(capped);
@@ -101,7 +101,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("x x x\ny\nxx");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("x"), default, exclude: exclude);
+                searcher, indexer, Ascii("x"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 1 } : new[] { 0, 2 }, lines);
         }
@@ -111,7 +111,8 @@ namespace FujiyNotepad.Core.Tests
         {
             var (searcher, indexer) = await BuildAsync("x1\nx2\nx3\nx4\nx5");
 
-            var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(searcher, indexer, Ascii("x"), default, maxMatches: 3);
+            var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
+                searcher, indexer, Ascii("x"), default, maxMatches: 3, token: TestContext.Current.CancellationToken);
 
             Assert.Equal(new[] { 0, 1, 2 }, lines);
             Assert.True(capped);
@@ -126,7 +127,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync(content);
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("x"), default, maxMatches: 2, exclude: true);
+                searcher, indexer, Ascii("x"), default, maxMatches: 2,
+                token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(expected, lines);
             Assert.True(capped);
@@ -140,7 +142,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("error one\nERROR two\nErRoR three\nok");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("error"), new SearchOptions { IgnoreCase = true }, exclude: exclude);
+                searcher, indexer, Ascii("error"), new SearchOptions { IgnoreCase = true },
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 3 } : new[] { 0, 1, 2 }, lines);
         }
@@ -153,7 +156,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("error one\nERROR two\nok");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 2 } : new[] { 1 }, lines);
         }
@@ -169,7 +172,8 @@ namespace FujiyNotepad.Core.Tests
                 "2026-06-17 ERROR again");
             var (searcher, indexer) = await BuildAsync(content);
 
-            var (lines, _) = await LineFilter.MatchLinesByPatternAsync(searcher, indexer, Ascii("ERROR"), default);
+            var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken);
 
             // Must match exactly what the per-line decode path (string.Contains, Ordinal) would return.
             var expected = new List<int>();
@@ -196,7 +200,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("short\n" + longLine + "\ntail");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("NEEDLE"), default, exclude: exclude);
+                searcher, indexer, Ascii("NEEDLE"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 2 } : new[] { 1 }, lines);
         }
@@ -209,7 +213,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("error\nerrors\nan error here\nterror\nERROR caps\n(error)");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("error"), new SearchOptions { WholeWord = true }, exclude: exclude);
+                searcher, indexer, Ascii("error"), new SearchOptions { WholeWord = true },
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             // "errors" (trailing 's') and "terror" (leading 't') are not whole-word matches; the caps line is
             // dropped by the case-sensitive default; "(error)" matches since '(' and ')' are word boundaries.
@@ -224,7 +229,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("error\nERROR\nerrors\nMyError");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("error"), new SearchOptions { WholeWord = true, IgnoreCase = true }, exclude: exclude);
+                searcher, indexer, Ascii("error"), new SearchOptions { WholeWord = true, IgnoreCase = true },
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             // Case-folded so ERROR matches, but "errors" (trailing 's') and "MyError" (leading word char) don't.
             Assert.Equal(exclude ? new[] { 2, 3 } : new[] { 0, 1 }, lines);
@@ -242,7 +248,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync(content);
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("absent"), default, exclude: true);
+                searcher, indexer, Ascii("absent"), default, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(Enumerable.Range(0, count), lines);
             Assert.False(capped);
@@ -254,7 +260,8 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("x\nx\nx");
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("x"), default, maxMatches: 1, exclude: true);
+                searcher, indexer, Ascii("x"), default, maxMatches: 1,
+                token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Empty(lines);
             Assert.False(capped);
@@ -354,7 +361,7 @@ namespace FujiyNotepad.Core.Tests
             var indexer = new LineIndexer(searcher);
             indexer.SetPartialIndexForTest(5, 7, 12, 14);
             indexer.IsCompleted = true;
-            Assert.Equal(3, indexer.GetLineNumberFromOffset(source.Length - 1));
+            Assert.Equal(3, indexer.GetLineNumberFromOffset(source.Length - 1, TestContext.Current.CancellationToken));
             int readsBeforeScan = source.Reads;
             using var cts = new CancellationTokenSource();
             source.BeforeRead = cts.Cancel;
@@ -386,7 +393,8 @@ namespace FujiyNotepad.Core.Tests
 
             await Assert.ThrowsAsync<EndOfStreamException>(() =>
                 LineFilter.MatchLinesByPatternAsync(
-                    searcher, indexer, Ascii("ERROR"), default, progress: progress, exclude: true));
+                    searcher, indexer, Ascii("ERROR"), default, progress: progress,
+                    token: TestContext.Current.CancellationToken, exclude: true));
         }
 
         [Theory]
@@ -407,7 +415,8 @@ namespace FujiyNotepad.Core.Tests
             });
 
             var scan = LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, progress: progress, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, progress: progress,
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             if (exclude)
             {
@@ -437,7 +446,8 @@ namespace FujiyNotepad.Core.Tests
             };
 
             await Assert.ThrowsAsync<EndOfStreamException>(() =>
-                LineFilter.MatchLinesByPatternAsync(searcher, indexer, Ascii("ERROR"), default, exclude: true));
+                LineFilter.MatchLinesByPatternAsync(
+                    searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: true));
         }
 
         [Theory]
@@ -465,7 +475,8 @@ namespace FujiyNotepad.Core.Tests
             };
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii(exclude ? "ERROR" : "unindexed"), default, exclude: exclude);
+                searcher, indexer, Ascii(exclude ? "ERROR" : "unindexed"), default,
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0 } : Array.Empty<int>(), lines);
             Assert.False(capped);
@@ -489,7 +500,7 @@ namespace FujiyNotepad.Core.Tests
             };
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 1 } : Array.Empty<int>(), lines);
             Assert.False(capped);
@@ -516,7 +527,7 @@ namespace FujiyNotepad.Core.Tests
             await indexer.StartTaskToIndexLines(CancellationToken.None, progress);
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: true);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.True(grew);
             Assert.Equal(expected, lines);
@@ -538,7 +549,7 @@ namespace FujiyNotepad.Core.Tests
             await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: true);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Equal(new[] { 0 }, lines);
             Assert.False(capped);
@@ -553,7 +564,8 @@ namespace FujiyNotepad.Core.Tests
             using var source = new ObservedByteSource(data);
             var searcher = new TextSearcher(source);
             var indexer = new LineIndexer(searcher);
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            var token = TestContext.Current.CancellationToken;
+            await indexer.StartTaskToIndexLines(token, new Progress<int>());
             source.BeforeRead = () =>
             {
                 source.BeforeRead = null;
@@ -562,15 +574,15 @@ namespace FujiyNotepad.Core.Tests
             };
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: token, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0, 1 } : Array.Empty<int>(), lines);
             Assert.False(capped);
 
             indexer.IsCompleted = false;
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            await indexer.StartTaskToIndexLines(token, new Progress<int>());
             var (updated, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: token, exclude: exclude);
             Assert.Equal(exclude ? new[] { 0 } : new[] { 1 }, updated);
         }
 
@@ -578,6 +590,7 @@ namespace FujiyNotepad.Core.Tests
         [MemberData(nameof(MultiByteEncodingTests.AllEncodings), MemberType = typeof(MultiByteEncodingTests))]
         public async Task MatchLinesByPattern_FollowTailExtendsWholeWordDuringLookup_KeepsTheSnapshotBoundary(TextEncoding encoding)
         {
+            var token = TestContext.Current.CancellationToken;
             foreach (bool exclude in new[] { false, true })
             {
                 var data = new GrowableByteSource();
@@ -587,7 +600,7 @@ namespace FujiyNotepad.Core.Tests
                 using var source = new ObservedByteSource(data);
                 var searcher = new TextSearcher(source);
                 var indexer = new LineIndexer(searcher, encoding);
-                await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+                await indexer.StartTaskToIndexLines(token, new Progress<int>());
                 source.BeforeRead = () =>
                 {
                     source.BeforeRead = null;
@@ -602,15 +615,15 @@ namespace FujiyNotepad.Core.Tests
                 };
 
                 var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                    searcher, indexer, encoding.Encode("ERROR"), options, exclude: exclude);
+                    searcher, indexer, encoding.Encode("ERROR"), options, token: token, exclude: exclude);
 
                 Assert.Equal(exclude ? new[] { 0 } : new[] { 1 }, lines);
                 Assert.False(capped);
 
                 indexer.IsCompleted = false;
-                await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+                await indexer.StartTaskToIndexLines(token, new Progress<int>());
                 var (updated, _) = await LineFilter.MatchLinesByPatternAsync(
-                    searcher, indexer, encoding.Encode("ERROR"), options, exclude: exclude);
+                    searcher, indexer, encoding.Encode("ERROR"), options, token: token, exclude: exclude);
                 Assert.Equal(exclude ? new[] { 0, 1 } : Array.Empty<int>(), updated);
             }
         }
@@ -635,7 +648,7 @@ namespace FujiyNotepad.Core.Tests
             source.Append("ERROR four\nERROR five\n");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             // Only the two indexed matches. The appended ones used to clamp onto line 3 — a row that does not
             // contain the term and that is past the provider's line count (the file has 3 lines, 0..2).
@@ -653,7 +666,7 @@ namespace FujiyNotepad.Core.Tests
             var (searcher, indexer) = await BuildAsync("plain one\nERROR last");
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0 } : new[] { 1 }, lines);
         }
@@ -674,7 +687,7 @@ namespace FujiyNotepad.Core.Tests
             Assert.False(indexer.IsCompleted);
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 1 } : new[] { 0 }, lines); // nothing clamped onto line 2
         }
@@ -703,7 +716,7 @@ namespace FujiyNotepad.Core.Tests
             Assert.Equal(4, indexer.GetNumberOfLinesIndexed()); // the index DID see both lines (starts 0, 10, 20)
 
             var (lines, _) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? Array.Empty<int>() : new[] { 0 }, lines); // line 1 sits past the cached length
         }
@@ -728,7 +741,8 @@ namespace FujiyNotepad.Core.Tests
             });
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, progress: progress, exclude: exclude);
+                searcher, indexer, Ascii("ERROR"), default, progress: progress,
+                token: TestContext.Current.CancellationToken, exclude: exclude);
 
             Assert.Equal(exclude ? new[] { 0 } : new[] { 1 }, lines);
             Assert.False(capped);
@@ -743,7 +757,7 @@ namespace FujiyNotepad.Core.Tests
             indexer.SetPartialIndexForTest();
 
             var (lines, capped) = await LineFilter.MatchLinesByPatternAsync(
-                searcher, indexer, Ascii("ERROR"), default, exclude: true);
+                searcher, indexer, Ascii("ERROR"), default, token: TestContext.Current.CancellationToken, exclude: true);
 
             Assert.Empty(lines);
             Assert.False(capped);
