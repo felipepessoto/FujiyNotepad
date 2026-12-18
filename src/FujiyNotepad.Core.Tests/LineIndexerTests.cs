@@ -24,19 +24,21 @@ namespace FujiyNotepad.Core.Tests
         {
             // "ab\ncd\nef" -> '\n' at 2 and 5; lines start at offsets 0, 3, 6.
             var indexer = await BuildIndexAsync("ab\ncd\nef");
+            var token = TestContext.Current.CancellationToken;
 
             Assert.True(indexer.IsCompleted);
             Assert.Equal(4, indexer.GetNumberOfLinesIndexed()); // index = [0, 0, 3, 6]
-            Assert.Equal(0, indexer.GetOffsetFromLineNumber(1));
-            Assert.Equal(3, indexer.GetOffsetFromLineNumber(2));
-            Assert.Equal(6, indexer.GetOffsetFromLineNumber(3));
+            Assert.Equal(0, indexer.GetOffsetFromLineNumber(1, token));
+            Assert.Equal(3, indexer.GetOffsetFromLineNumber(2, token));
+            Assert.Equal(6, indexer.GetOffsetFromLineNumber(3, token));
         }
 
         [Fact]
         public async Task GetOffsetFromLineNumber_OutOfRange_Throws()
         {
             var indexer = await BuildIndexAsync("ab\ncd");
-            Assert.Throws<InvalidOperationException>(() => indexer.GetOffsetFromLineNumber(100));
+            Assert.Throws<InvalidOperationException>(
+                () => indexer.GetOffsetFromLineNumber(100, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -58,13 +60,14 @@ namespace FujiyNotepad.Core.Tests
         {
             // "ab\ncd\nef": lines start at 0, 3, 6; the '\n' bytes (2 and 5) belong to the line they end.
             var indexer = await BuildIndexAsync("ab\ncd\nef");
+            var token = TestContext.Current.CancellationToken;
 
-            Assert.Equal(0, indexer.GetLineNumberFromOffset(0));
-            Assert.Equal(0, indexer.GetLineNumberFromOffset(2));
-            Assert.Equal(1, indexer.GetLineNumberFromOffset(3));
-            Assert.Equal(1, indexer.GetLineNumberFromOffset(5));
-            Assert.Equal(2, indexer.GetLineNumberFromOffset(6));
-            Assert.Equal(2, indexer.GetLineNumberFromOffset(7));
+            Assert.Equal(0, indexer.GetLineNumberFromOffset(0, token));
+            Assert.Equal(0, indexer.GetLineNumberFromOffset(2, token));
+            Assert.Equal(1, indexer.GetLineNumberFromOffset(3, token));
+            Assert.Equal(1, indexer.GetLineNumberFromOffset(5, token));
+            Assert.Equal(2, indexer.GetLineNumberFromOffset(6, token));
+            Assert.Equal(2, indexer.GetLineNumberFromOffset(7, token));
         }
 
         // ----- Sparse index across multiple checkpoint blocks (CheckpointInterval = 1024) -----
@@ -88,15 +91,16 @@ namespace FujiyNotepad.Core.Tests
             }
 
             var indexer = await BuildIndexAsync(sb.ToString());
+            var token = TestContext.Current.CancellationToken;
 
             Assert.Equal(count + 1, indexer.GetNumberOfLinesIndexed()); // dummy [0] + one start per line
 
             foreach (int i in new[] { 0, 1, 1023, 1024, 1025, 2047, 2048, 2049, 2999 })
             {
                 long start = (long)i * stride;
-                Assert.Equal(start, indexer.GetOffsetFromLineNumber(i + 1));  // exact start of line i
-                Assert.Equal(i, indexer.GetLineNumberFromOffset(start));      // offset at the start -> line i
-                Assert.Equal(i, indexer.GetLineNumberFromOffset(start + 3));  // mid-line stays on line i
+                Assert.Equal(start, indexer.GetOffsetFromLineNumber(i + 1, token));  // exact start of line i
+                Assert.Equal(i, indexer.GetLineNumberFromOffset(start, token));      // offset at the start -> line i
+                Assert.Equal(i, indexer.GetLineNumberFromOffset(start + 3, token));  // mid-line stays on line i
             }
         }
 
@@ -118,13 +122,14 @@ namespace FujiyNotepad.Core.Tests
             }
 
             var indexer = await BuildIndexAsync(sb.ToString());
+            var token = TestContext.Current.CancellationToken;
 
             foreach (int i in new[] { 0, 1, 1023, 1024, 1025, 2048, 2499 })
             {
                 long start = starts[i];
-                Assert.Equal(start, indexer.GetOffsetFromLineNumber(i + 1));
-                Assert.Equal(i, indexer.GetLineNumberFromOffset(start));
-                Assert.Equal(i, indexer.GetLineNumberFromOffset(start + 1)); // one byte into line i
+                Assert.Equal(start, indexer.GetOffsetFromLineNumber(i + 1, token));
+                Assert.Equal(i, indexer.GetLineNumberFromOffset(start, token));
+                Assert.Equal(i, indexer.GetLineNumberFromOffset(start + 1, token)); // one byte into line i
             }
         }
 
@@ -139,10 +144,11 @@ namespace FujiyNotepad.Core.Tests
                 sb.Append("x\n");
             }
             var indexer = await BuildIndexAsync(sb.ToString());
+            var token = TestContext.Current.CancellationToken;
 
-            Assert.Equal(0L, indexer.GetOffsetFromLineNumber(1));            // line 0 starts at 0
-            Assert.Equal(2L * 2499, indexer.GetOffsetFromLineNumber(2500));  // line 2499 starts at 4998
-            Assert.Throws<InvalidOperationException>(() => indexer.GetOffsetFromLineNumber(2502));
+            Assert.Equal(0L, indexer.GetOffsetFromLineNumber(1, token));            // line 0 starts at 0
+            Assert.Equal(2L * 2499, indexer.GetOffsetFromLineNumber(2500, token));  // line 2499 starts at 4998
+            Assert.Throws<InvalidOperationException>(() => indexer.GetOffsetFromLineNumber(2502, token));
         }
 
         private static LineIndexer NewIndexer() =>
@@ -226,7 +232,7 @@ namespace FujiyNotepad.Core.Tests
             // instead of failing.
             Task second = indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
             await Assert.ThrowsAsync<InvalidOperationException>(
-                () => second.WaitAsync(TimeSpan.FromSeconds(30)));
+                () => second.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
             source.Release();
             await first;
@@ -289,7 +295,7 @@ namespace FujiyNotepad.Core.Tests
             // finds fewer newlines and returns a short array — which used to be indexed unchecked (#165).
             source.Truncate(8); // "aaa\nbbb\n"
 
-            long offset = indexer.GetOffsetFromLineNumber(6);
+            long offset = indexer.GetOffsetFromLineNumber(6, TestContext.Current.CancellationToken);
 
             Assert.Equal(8L, offset); // clamped to the last line start that still exists
         }
@@ -301,13 +307,14 @@ namespace FujiyNotepad.Core.Tests
             // new end clamp. Guards against the clamp masking real lookups.
             var source = new GrowableByteSource("aaa\nbbb\nccc\nddd\neee\n");
             var indexer = new LineIndexer(new TextSearcher(source));
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            var token = TestContext.Current.CancellationToken;
+            await indexer.StartTaskToIndexLines(token, new Progress<int>());
 
             source.Truncate(8); // "aaa\nbbb\n"
 
-            Assert.Equal(0L, indexer.GetOffsetFromLineNumber(1)); // line 0 — unaffected
-            Assert.Equal(4L, indexer.GetOffsetFromLineNumber(2)); // line 1 — unaffected
-            Assert.Equal(8L, indexer.GetOffsetFromLineNumber(3)); // the new frontier
+            Assert.Equal(0L, indexer.GetOffsetFromLineNumber(1, token)); // line 0 — unaffected
+            Assert.Equal(4L, indexer.GetOffsetFromLineNumber(2, token)); // line 1 — unaffected
+            Assert.Equal(8L, indexer.GetOffsetFromLineNumber(3, token)); // the new frontier
         }
 
         [Fact]
@@ -315,7 +322,8 @@ namespace FujiyNotepad.Core.Tests
         {
             // The clamp only covers a shrunken source; a line number outside the index is still a caller bug.
             var indexer = await BuildIndexAsync("ab\ncd");
-            Assert.Throws<InvalidOperationException>(() => indexer.GetOffsetFromLineNumber(50));
+            Assert.Throws<InvalidOperationException>(
+                () => indexer.GetOffsetFromLineNumber(50, TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -332,13 +340,14 @@ namespace FujiyNotepad.Core.Tests
             // length would be just as stale as the index. The short read is the only reliable signal.
             var source = new GrowableByteSource("aaa\nbbb\nccc\nddd\neee\n");
             var indexer = new LineIndexer(new TextSearcher(source));
-            await indexer.StartTaskToIndexLines(CancellationToken.None, new Progress<int>());
+            var token = TestContext.Current.CancellationToken;
+            await indexer.StartTaskToIndexLines(token, new Progress<int>());
 
-            Assert.Equal(20L, indexer.GetOffsetFromLineNumber(6)); // expands and caches block 0 at full length
+            Assert.Equal(20L, indexer.GetOffsetFromLineNumber(6, token)); // expands and caches block 0 at full length
 
             source.Truncate(8); // "aaa\nbbb\n"
 
-            long offset = indexer.GetOffsetFromLineNumber(6);
+            long offset = indexer.GetOffsetFromLineNumber(6, token);
             Assert.Equal(20L, offset); // served from the cache: stale, but no longer a crash
         }
 

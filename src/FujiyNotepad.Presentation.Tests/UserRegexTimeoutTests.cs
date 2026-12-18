@@ -52,6 +52,7 @@ namespace FujiyNotepad.Presentation.Tests
         public async Task CatastrophicPattern_TimesOutInsteadOfHanging()
         {
             Regex r = UserRegex.Create(CatastrophicPattern, RegexOptions.None);
+            var token = TestContext.Current.CancellationToken;
             var sw = Stopwatch.StartNew();
 
             // Run the match on a worker and hard-bound the wait. If the timeout is ever lost, the match becomes
@@ -69,10 +70,11 @@ namespace FujiyNotepad.Presentation.Tests
                 {
                     return ex;
                 }
-            });
+            }, token);
 
-            Task completed = await Task.WhenAny(match, Task.Delay(TimeSpan.FromSeconds(30)));
+            Task completed = await Task.WhenAny(match, Task.Delay(TimeSpan.FromSeconds(30), token));
             sw.Stop();
+            token.ThrowIfCancellationRequested();
 
             // If the budget were lost, the Delay would win this race instead of the match.
             Assert.True(ReferenceEquals(completed, match),
@@ -100,10 +102,11 @@ namespace FujiyNotepad.Presentation.Tests
         {
             Regex regex = UserRegex.Create(CatastrophicPattern, RegexOptions.None);
             var source = new FakeLines("plain", EvilInput);
+            var token = TestContext.Current.CancellationToken;
 
             Exception? error = await Task.Run(() => Record.Exception(() =>
-                LineFilter.Match(source, line => regex.IsMatch(line), out _, exclude: exclude)))
-                .WaitAsync(TimeSpan.FromSeconds(30));
+                LineFilter.Match(source, line => regex.IsMatch(line), out _, token: token, exclude: exclude)), token)
+                .WaitAsync(TimeSpan.FromSeconds(30), token);
 
             Assert.IsType<RegexMatchTimeoutException>(error);
         }

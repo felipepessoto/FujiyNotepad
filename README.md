@@ -105,8 +105,9 @@ The builds are unsigned, so Windows SmartScreen may warn on first run (*More inf
   that could run the .NET 10 builds are no longer supported. ARM64 retains **Armv8.0-A**; the higher
   ReadyToRun targets do not impose AVX2 or ARM LSE requirements on these Native AOT builds.
 - Released builds need **nothing** installed (self-contained Native AOT).
-- To build from source: the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Running an
-  unpackaged **dev build** also needs the [Windows App SDK runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
+- To build from source, use the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0),
+  version [11.0.101 or later](global.json). Running an unpackaged **dev build** also needs the
+  [Windows App SDK runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)
   (already on most dev machines); released self-contained builds bundle it, so they need nothing.
 
 ## Build & run

@@ -14,7 +14,8 @@ namespace FujiyNotepad.Presentation.Tests
             using var input = new MemoryStream(data);
             using var output = new MemoryStream();
 
-            long n = await StdinSpooler.SpoolAsync(input, output, bufferSize: 4); // tiny buffer -> many chunks
+            long n = await StdinSpooler.SpoolAsync(input, output, TestContext.Current.CancellationToken,
+                bufferSize: 4); // tiny buffer -> many chunks
 
             Assert.Equal(data.Length, n);
             Assert.Equal(data, output.ToArray());
@@ -26,7 +27,7 @@ namespace FujiyNotepad.Presentation.Tests
             using var input = new MemoryStream(System.Array.Empty<byte>());
             using var output = new MemoryStream();
 
-            long n = await StdinSpooler.SpoolAsync(input, output);
+            long n = await StdinSpooler.SpoolAsync(input, output, TestContext.Current.CancellationToken);
 
             Assert.Equal(0, n);
             Assert.Empty(output.ToArray());

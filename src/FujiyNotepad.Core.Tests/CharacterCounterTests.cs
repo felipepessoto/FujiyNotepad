@@ -59,7 +59,8 @@ namespace FujiyNotepad.Core.Tests
             string text = new string('x', (1 << 20) - 1) + "\u4E2D";
             using var source = new InMemoryByteSource(Encoding.UTF8.GetBytes(text));
 
-            Assert.Equal(1_048_576, await CharacterCounter.CountAsync(source, TextEncoding.Utf8));
+            Assert.Equal(1_048_576, await CharacterCounter.CountAsync(
+                source, TextEncoding.Utf8, token: TestContext.Current.CancellationToken));
         }
 
         [Fact]
@@ -92,7 +93,8 @@ namespace FujiyNotepad.Core.Tests
             byte[] bytes = TextEncoding.Utf16Le.Bom.Concat(TextEncoding.Utf16Le.Encode(text)).ToArray();
             using var source = new InMemoryByteSource(bytes);
 
-            Assert.Equal(524_289, await CharacterCounter.CountAsync(source, TextEncoding.Utf16Le));
+            Assert.Equal(524_289, await CharacterCounter.CountAsync(
+                source, TextEncoding.Utf16Le, token: TestContext.Current.CancellationToken));
         }
 
         [Theory]
