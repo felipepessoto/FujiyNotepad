@@ -5,8 +5,8 @@ files (WinUI 3 + Native AOT).
 
 ## Prerequisites
 
-- The [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) (the repo pins `11.0.100` with
-  `latestMinor` roll-forward and excludes prerelease SDKs in [`global.json`](global.json)).
+- The [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), version `11.0.101` or later.
+  [`global.json`](global.json) uses `latestMinor` roll-forward and excludes prerelease SDKs.
 - Windows 10 (1809 / build 17763) or Windows 11.
 - For running an unpackaged **dev** build: the
   [Windows App SDK runtime](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (already on
@@ -82,7 +82,7 @@ Check the generated app PRI (`FujiyNotepad.WinUI.pri`, as selected by `ProjectPr
 native executable, then exercise the published app. Missing XAML resources and CsWinRT picker/callback
 marshalling failures are not ruled out by a successful managed build.
 
-The released 11.0.100 SDK leaves `UseOptimizedPublish` **false by default** (the optimized pipeline is opt-in).
+The .NET 11.0.101 SDK leaves `UseOptimizedPublish` **false by default** (the optimized pipeline is opt-in).
 Keep that default; an optimized-publish opt-in needs separate clean XAML/PRI validation. Do not add a
 fallback or alter target ordering just because older migration guidance describes a different default.
 
